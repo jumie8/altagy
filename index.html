@@ -3290,13 +3290,21 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
           if(error)throw error;
           const rows=data||[];
           const incomingIds=rows.filter(m=>m.sender_id!==user.id).map(m=>m.id);
-          if(incomingIds.length)await client.from('message_reads').upsert(incomingIds.map(message_id=>({message_id,user_id:user.id})),{onConflict:'message_id,user_id',ignoreDuplicates:true});
+          if(incomingIds.length){
+            const {error:markReadError}=await client.from('message_reads').upsert(incomingIds.map(message_id=>({message_id,user_id:user.id})),{onConflict:'message_id,user_id',ignoreDuplicates:true});
+            if(markReadError)console.warn('Could not mark incoming messages read:',markReadError);
+          }
           const outgoingIds=rows.filter(m=>m.sender_id===user.id).map(m=>m.id);
           let readSet=new Set();
-          if(outgoingIds.length){const {data:receipts}=await client.from('message_reads').select('message_id').in('message_id',outgoingIds);readSet=new Set((receipts||[]).map(r=>r.message_id));}
-          thread.messages=rows.map(m=>({id:m.id,type:m.sender_id===user.id?'outgoing':'incoming',text:m.body,image:m.attachment_url||'',time:new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:readSet.has(m.id)}));
+          if(outgoingIds.length){
+            const {data:receipts,error:receiptError}=await client.from('message_reads').select('message_id').in('message_id',outgoingIds);
+            if(receiptError)console.warn('Could not load message receipts:',receiptError);
+            readSet=new Set((receipts||[]).map(r=>r.message_id));
+          }
+          thread.messages=rows.map(m=>({id:m.id,type:m.sender_id===user.id?'outgoing':'incoming',text:m.body,image:m.attachment_url||'',time:new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:m.sender_id===user.id?readSet.has(m.id):true}));
+          thread.unread=false;
           const last=thread.messages[thread.messages.length-1];if(last){thread.lastMessage=last.text;thread.lastTime=last.time;}
-          renderChatBubbles(thread);persistAll();
+          renderChatBubbles(thread);renderMessagesInbox();persistAll();
         }catch(err){console.warn('Chat history load failed',err);}
       }
 
