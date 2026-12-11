@@ -3252,9 +3252,21 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
             }
             thread.backendConversationId=conversationId;
           }
-          const {data:row,error}=await client.from('messages').insert({conversation_id:conversationId,sender_id:user.id,body:cleanText||'Sent a photo'}).select().single();
+          let attachmentUrl=null,attachmentType=null;
+          if(imageDataUrl){
+            const blob=await (await fetch(imageDataUrl)).blob();
+            if(blob.size>8*1024*1024)throw new Error('Image must be 8 MB or smaller');
+            attachmentType=blob.type||'image/jpeg';
+            const ext=(attachmentType.split('/')[1]||'jpg').replace(/[^a-z0-9]/gi,'');
+            const path=user.id+'/chat/'+crypto.randomUUID()+'.'+ext;
+            const {error:uploadError}=await client.storage.from('ad-images').upload(path,blob,{contentType:attachmentType,upsert:false});
+            if(uploadError)throw uploadError;
+            const {data:publicData}=client.storage.from('ad-images').getPublicUrl(path);
+            attachmentUrl=publicData.publicUrl;
+          }
+          const {data:row,error}=await client.from('messages').insert({conversation_id:conversationId,sender_id:user.id,body:cleanText||'Photo',attachment_url:attachmentUrl,attachment_type:attachmentType}).select().single();
           if(error)throw error;
-          thread.messages.push({id:row.id,type:'outgoing',text:row.body,image:'',time:new Date(row.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:true});
+          thread.messages.push({id:row.id,type:'outgoing',text:row.body,image:row.attachment_url||'',time:new Date(row.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:true});
           thread.lastMessage=row.body;thread.lastTime=currentTimeLabel();thread.spam=false;
           persistAll();renderChatBubbles(thread);document.getElementById('chatMessageInput').value='';syncChatComposerIcon();
           const scrollEl=document.getElementById('chatMessagesScroll');scrollEl.scrollTop=scrollEl.scrollHeight;
@@ -3265,10 +3277,10 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
       async function loadSharedThreadMessages(thread){
         const client=window.altagySupabase;if(!client||!thread?.backendConversationId)return;
         try{
-          const {data,error}=await client.from('messages').select('id,conversation_id,sender_id,body,created_at').eq('conversation_id',thread.backendConversationId).order('created_at',{ascending:true});
+          const {data,error}=await client.from('messages').select('id,conversation_id,sender_id,body,attachment_url,attachment_type,created_at').eq('conversation_id',thread.backendConversationId).order('created_at',{ascending:true});
           if(error)throw error;
           const {data:{user}}=await client.auth.getUser();
-          thread.messages=(data||[]).map(m=>({id:m.id,type:m.sender_id===user?.id?'outgoing':'incoming',text:m.body,image:'',time:new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:true}));
+          thread.messages=(data||[]).map(m=>({id:m.id,type:m.sender_id===user?.id?'outgoing':'incoming',text:m.body,image:m.attachment_url||'',time:new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:true}));
           const last=thread.messages[thread.messages.length-1];if(last){thread.lastMessage=last.text;thread.lastTime=last.time;}
           renderChatBubbles(thread);persistAll();
         }catch(err){console.warn('Chat history load failed',err);}
