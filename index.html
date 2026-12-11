@@ -4612,7 +4612,6 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
           closeAuthModal();
           showToast(isSignUp ? 'Welcome to ALTAGY!' : 'Signed in successfully');
           renderHomeFeed();
-          renderProfileView?.();
         } catch (err) {
           showToast(err?.message || 'Authentication failed. Please try again.');
         } finally {
