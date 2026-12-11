@@ -4635,6 +4635,23 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         const { error } = await window.altagySupabase.auth.signInWithOAuth({ provider:'google', options:{ redirectTo:window.location.origin } });
         if (error) showToast(error.message);
       });
+      async function loadSharedConversations(){
+        const client=window.altagySupabase;if(!client)return;
+        try{
+          const {data:{user}}=await client.auth.getUser();if(!user)return;
+          const {data:rows,error}=await client.from('conversations').select('id,ad_id,buyer_id,seller_id,created_at,ads(title,price,images,city,state,user_id)').or('buyer_id.eq.'+user.id+',seller_id.eq.'+user.id).order('created_at',{ascending:false});
+          if(error)throw error;
+          const ids=[...new Set((rows||[]).map(c=>c.buyer_id===user.id?c.seller_id:c.buyer_id))];
+          let names={};if(ids.length){const {data:profiles}=await client.from('profiles').select('id,full_name').in('id',ids);(profiles||[]).forEach(p=>names[p.id]=p.full_name);}
+          for(const c of rows||[]){
+            const peer=c.buyer_id===user.id?c.seller_id:c.buyer_id;const ad=c.ads||{};
+            let t=state.threads.find(x=>x.backendConversationId===c.id);
+            if(!t){t={id:'supabase-'+c.id,backendConversationId:c.id,partnerName:names[peer]||'ALTAGY Member',initials:getInitials(names[peer]||'ALTAGY Member'),statusText:'ALTAGY member',phone:'',adId:c.ad_id||'',sellerUserId:c.seller_id,adTitle:ad.title||'Marketplace chat',adPrice:Number(ad.price||0),adThumb:ad.images?.[0]||'https://placehold.co/96x96/152236/93c5fd?text=ALTAGY',lastMessage:'Open conversation',lastTime:'',unread:false,spam:false,messages:[]};state.threads.unshift(t);}
+            t.backendConversationId=c.id;t.sellerUserId=c.seller_id;t.adId=c.ad_id||t.adId;
+          }
+          persistAll();renderMessagesInbox();
+        }catch(err){console.warn('Conversation sync failed',err);}
+      }
       async function loadSharedSupabaseAds(){
         if(!window.altagySupabase)return;
         try{
@@ -4651,6 +4668,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         updateBottomNavUI();
         bindAllEvents();
         loadSharedSupabaseAds();
+        loadSharedConversations();
       }
 
       if (document.readyState === 'loading') {
