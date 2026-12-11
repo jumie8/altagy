@@ -3147,7 +3147,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
             const row=payload.new;if(!row||thread.messages.some(m=>m.id===row.id))return;
             const {data:{user}}=await client.auth.getUser();
             const incoming=row.sender_id!==user?.id;
-            const msg={id:row.id,type:incoming?'incoming':'outgoing',text:row.body,image:'',time:new Date(row.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:!incoming};
+            const msg={id:row.id,type:incoming?'incoming':'outgoing',text:row.body,image:row.attachment_url||'',time:new Date(row.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:!incoming};
             thread.messages.push(msg);thread.lastMessage=row.body;thread.lastTime=msg.time;
             if(incoming&&state.activeThreadId!==thread.id){thread.unread=true;showToast('New message from '+thread.partnerName);}
             persistAll();renderMessagesInbox();
