@@ -4582,6 +4582,61 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
       // =====================================================================
       // INITIALIZATION
       // =====================================================================
+      // Real Supabase email/password authentication (Google OAuth provider must be configured separately).
+      async function altagyHandleAuthSubmit(event) {
+        event.preventDefault();
+        if (!window.altagySupabase) { showToast('Backend client unavailable. Please refresh.'); return; }
+        const email = document.getElementById('authEmailInput').value.trim();
+        const password = document.getElementById('authPasswordInput').value;
+        const isSignUp = state.authMode === 'signup';
+        const fullName = document.getElementById('authNameInput')?.value.trim() || '';
+        const submit = document.getElementById('authSubmitEmailBtn');
+        submit.disabled = true;
+        submit.textContent = isSignUp ? 'Creating account…' : 'Signing in…';
+        try {
+          const result = isSignUp
+            ? await window.altagySupabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
+            : await window.altagySupabase.auth.signInWithPassword({ email, password });
+          if (result.error) throw result.error;
+          if (isSignUp && !result.data.session) {
+            closeAuthModal();
+            showToast('Account created. Check your email to confirm, then sign in.');
+            return;
+          }
+          const user = result.data.user;
+          if (user) {
+            state.session = { id: user.id, email: user.email, name: user.user_metadata?.full_name || user.user_metadata?.name || email.split('@')[0], avatar: user.user_metadata?.avatar_url || '', provider: 'supabase' };
+            try { await window.altagySupabase.from('profiles').upsert({ id:user.id, full_name:state.session.name, avatar_url:state.session.avatar || null }, { onConflict:'id' }); } catch (_) {}
+            persistAll();
+          }
+          closeAuthModal();
+          showToast(isSignUp ? 'Welcome to ALTAGY!' : 'Signed in successfully');
+          renderHomeFeed();
+          renderProfileView?.();
+        } catch (err) {
+          showToast(err?.message || 'Authentication failed. Please try again.');
+        } finally {
+          submit.disabled = false;
+          submit.textContent = isSignUp ? 'Create Account' : 'Sign In';
+        }
+      }
+      document.getElementById('emailAuthForm')?.addEventListener('submit', altagyHandleAuthSubmit);
+      window.altagySupabase?.auth.onAuthStateChange((_event, session) => {
+        if (!session?.user) return;
+        const u=session.user;
+        state.session={id:u.id,email:u.email,name:u.user_metadata?.full_name||u.user_metadata?.name||u.email?.split('@')[0],avatar:u.user_metadata?.avatar_url||'',provider:'supabase'};
+        persistAll();
+      });
+      // Prevent simulated account selection from impersonating Google OAuth.
+      const googlePicker = document.getElementById('googleAccountsList');
+      if (googlePicker) googlePicker.innerHTML = '<p class="text-sm text-gray-300 p-3">Google sign-in is being configured. Please use email and password for now.</p>';
+      const googleBtn = document.getElementById('continueWithGoogleBtn');
+      if (googleBtn) googleBtn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        if (!window.altagySupabase) return showToast('Backend client unavailable.');
+        const { error } = await window.altagySupabase.auth.signInWithOAuth({ provider:'google', options:{ redirectTo:window.location.origin } });
+        if (error) showToast(error.message);
+      });
       function initApp() {
         document.getElementById('locationSelect').value = state.location;
         renderCategoryPills();
