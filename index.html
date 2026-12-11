@@ -3147,11 +3147,19 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
             const row=payload.new;if(!row||thread.messages.some(m=>m.id===row.id))return;
             const {data:{user}}=await client.auth.getUser();
             const incoming=row.sender_id!==user?.id;
+            const isOpen=state.activeThreadId===thread.id;
             const msg={id:row.id,type:incoming?'incoming':'outgoing',text:row.body,image:row.attachment_url||'',time:new Date(row.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:!incoming};
             thread.messages.push(msg);thread.lastMessage=row.body;thread.lastTime=msg.time;
-            if(incoming&&state.activeThreadId!==thread.id){thread.unread=true;showToast('New message from '+thread.partnerName);}
+            if(incoming&&isOpen&&user?.id){
+              const {error:receiptError}=await client.from('message_reads').upsert({message_id:row.id,user_id:user.id},{onConflict:'message_id,user_id',ignoreDuplicates:true});
+              if(!receiptError){msg.read=true;thread.unread=false;}
+            } else if(incoming){thread.unread=true;showToast('New message from '+thread.partnerName);}
+            if(!incoming&&user?.id){
+              const {data:receipt}=await client.from('message_reads').select('message_id').eq('message_id',row.id).maybeSingle();
+              msg.read=!!receipt;
+            }
             persistAll();renderMessagesInbox();
-            if(state.activeThreadId===thread.id){renderChatBubbles(thread);const sc=document.getElementById('chatMessagesScroll');sc.scrollTop=sc.scrollHeight;}
+            if(isOpen){renderChatBubbles(thread);const sc=document.getElementById('chatMessagesScroll');if(sc)sc.scrollTop=sc.scrollHeight;}
           }).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Realtime chat subscription status:',status);});
       }
       function openChatThread(threadId) {
