@@ -3232,25 +3232,7 @@
         const scrollEl = document.getElementById('chatMessagesScroll');
         scrollEl.scrollTop = scrollEl.scrollHeight;
 
-        setTimeout(() => {
-          const curThread = state.threads.find((t) => t.id === thread.id);
-          if (!curThread) return;
-          const replyTime = currentTimeLabel();
-          curThread.messages.push({
-            id: 'reply-' + Date.now(),
-            type: 'incoming',
-            text: `Thanks for reaching out on ALTAGY regarding ${curThread.adTitle}. Feel free to call or visit for inspection.`,
-            time: replyTime,
-            read: true
-          });
-          curThread.lastMessage = `Thanks for reaching out on ALTAGY regarding ${curThread.adTitle}...`;
-          curThread.lastTime = replyTime;
-          persistAll();
-          if (state.activeOverlayView === 'chatThreadView' && state.activeThreadId === curThread.id) {
-            renderChatBubbles(curThread);
-            scrollEl.scrollTop = scrollEl.scrollHeight;
-          }
-        }, 900);
+        showToast('Message saved on this device. Shared chat requires the ALTAGY backend.');
       }
 
       function startOrOpenThreadForAd(ad, initialText) {
