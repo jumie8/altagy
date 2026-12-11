@@ -3157,6 +3157,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
         renderChatBubbles(thread);
         openOverlayView('chatThreadView', 'messagesInboxView');
+        loadSharedThreadMessages(thread);
         const scrollEl = document.getElementById('chatMessagesScroll');
         setTimeout(() => {
           scrollEl.scrollTop = scrollEl.scrollHeight;
@@ -3267,6 +3268,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
             statusText: ad.sellerOnline || 'online on ALTAGY',
             phone: ad.phone || '+234 800 000 0000',
             adId: ad.id,
+            sellerUserId: ad.sellerUserId || '',
             adTitle: ad.title,
             adPrice: ad.price,
             adThumb: (ad.images && ad.images[0]) || 'https://placehold.co/96x96/152236/93c5fd?text=ALTAGY',
