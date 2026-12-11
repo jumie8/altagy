@@ -4183,61 +4183,44 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
             });
           });
         });
-        document.getElementById('postAdForm').addEventListener('submit', (e) => {
+        document.getElementById('postAdForm').addEventListener('submit', async (e) => {
           e.preventDefault();
-          const title = document.getElementById('adTitleInput').value.trim();
-          const category = document.getElementById('selectedCategoryDisplay').textContent.trim();
-          const price = Number(document.getElementById('adPriceInput').value);
-          const condition = document.getElementById('adConditionSelect').value;
-          const location = document.getElementById('adLocationSelect').value;
-          const description = document.getElementById('adDescriptionInput').value.trim();
-
-          if (!title || !price || price <= 0) {
-            showToast('Please enter a title and valid Naira price');
-            return;
-          }
-
-          const newAd = {
-            id: 'ad-' + Date.now(),
-            title,
-            price,
-            location,
-            condition,
-            category,
-            badge: '',
-            vipTop: state.adPromo === 'top_7' || state.adPromo === 'boost_28',
-            unavailable: false,
-            status: 'approved',
-            isUserCreated: true,
-            seller: state.session ? (state.settings.fullName || state.session.name) : 'ALTAGY Seller',
-            sellerTenure: 'New on ALTAGY',
-            sellerOnline: 'online now',
-            sellerAdsCount: 1,
-            phone: state.settings.phone || '+234 803 000 0000',
-            storeAddress: state.settings.storeAddress || `${location}, Nigeria`,
-            description: description || `${title} listed on ALTAGY in ${location}.`,
-            highlightNote: `${condition} • Listed on ALTAGY`,
-            images: state.adPhotos.length
-              ? [...state.adPhotos]
-              : [`https://placehold.co/600x600/152338/93c5fd?text=${encodeURIComponent(title.slice(0, 18))}`],
-            specs: {
-              Category: category,
-              Condition: condition,
-              Location: location,
-              Platform: 'ALTAGY'
-            },
-            createdAt: Date.now()
-          };
-
-          state.ads.unshift(newAd);
-          state.adPhotos = [];
-          state.adPromo = 'none';
-          document.getElementById('postAdForm').reset();
-          document.getElementById('selectedCategoryDisplay').textContent = 'Phones & Tablets';
-          renderAdPhotoThumbnails();
-          persistAll();
-          showToast('Ad saved in this browser. Public listings require a connected backend.');
-          switchTab('home');
+          const title=document.getElementById('adTitleInput').value.trim();
+          const category=document.getElementById('selectedCategoryDisplay').textContent.trim();
+          const price=Number(document.getElementById('adPriceInput').value);
+          const condition=document.getElementById('adConditionSelect').value;
+          const location=document.getElementById('adLocationSelect').value;
+          const description=document.getElementById('adDescriptionInput').value.trim();
+          if(!title || !Number.isFinite(price) || price<=0){showToast('Please enter a title and valid Naira price');return;}
+          const client=window.altagySupabase;
+          if(!client){showToast('Backend unavailable. Please refresh.');return;}
+          const {data:{user},error:authError}=await client.auth.getUser();
+          if(authError||!user){openAuthModal('signin');showToast('Sign in before posting an advert');return;}
+          const btn=document.getElementById('submitPostAdBtn');btn.disabled=true;btn.textContent='Publishing…';
+          try{
+            const imageUrls=[];
+            for(let n=0;n<state.adPhotos.length;n++){
+              const photo=state.adPhotos[n];
+              if(typeof photo==='string' && photo.startsWith('data:')){
+                const blob=await (await fetch(photo)).blob();
+                const ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');
+                const path=user.id+'/'+crypto.randomUUID()+'.'+ext;
+                const {error:upErr}=await client.storage.from('ad-images').upload(path,blob,{contentType:blob.type,upsert:false});
+                if(upErr)throw upErr;
+                imageUrls.push(client.storage.from('ad-images').getPublicUrl(path).data.publicUrl);
+              }else if(typeof photo==='string' && /^https:\/\//.test(photo)){imageUrls.push(photo);}
+            }
+            const {data:row,error}=await client.from('ads').insert({
+              user_id:user.id,title,description:description||title,price,currency:'NGN',
+              category,state:location,city:location,condition,images:imageUrls,status:'active'
+            }).select().single();
+            if(error)throw error;
+            const liveAd={id:row.id,title:row.title,price:Number(row.price),location:row.city||row.state||location,condition:row.condition,category:row.category,badge:'',vipTop:false,unavailable:false,status:'approved',isUserCreated:true,seller:state.settings.fullName||user.email?.split('@')[0]||'ALTAGY Seller',sellerTenure:'New on ALTAGY',sellerOnline:'',sellerAdsCount:1,phone:state.settings.phone||'',storeAddress:row.city||row.state||location,description:row.description,highlightNote:(row.condition||'')+' • Listed on ALTAGY',images:row.images?.length?row.images:['https://placehold.co/600x600/152338/93c5fd?text=ALTAGY'],specs:{Category:row.category,Condition:row.condition,Location:location,Platform:'ALTAGY'},createdAt:new Date(row.created_at).getTime()};
+            state.ads.unshift(liveAd);state.adPhotos=[];state.adPromo='none';
+            document.getElementById('postAdForm').reset();document.getElementById('selectedCategoryDisplay').textContent='Phones & Tablets';renderAdPhotoThumbnails();persistAll();
+            showToast('Your advert is published on ALTAGY');switchTab('home');
+          }catch(err){showToast(err?.message||'Could not publish advert. Please retry.');}
+          finally{btn.disabled=false;btn.textContent='Post ad on ALTAGY';}
         });
 
         const msgSearchInput = document.getElementById('messagesSearchInput');
