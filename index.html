@@ -4708,7 +4708,15 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         try{
           const {data,error}=await window.altagySupabase.from('ads').select('*').eq('status','active').order('created_at',{ascending:false}).limit(100);
           if(error)throw error;
-          state.ads=(data||[]).map(row=>({id:row.id,title:row.title,price:Number(row.price),location:row.city||row.state||'Nigeria',condition:row.condition||'Used',category:row.category,badge:'',vipTop:false,unavailable:false,status:'approved',isUserCreated:true,seller:'ALTAGY Seller',sellerUserId:row.user_id||row.seller_id||'',sellerTenure:'Member',sellerOnline:'',sellerAdsCount:1,phone:'',storeAddress:row.city||row.state||'Nigeria',description:row.description,highlightNote:(row.condition||'')+' • ALTAGY',images:row.images?.length?row.images:['https://placehold.co/600x600/152338/93c5fd?text=ALTAGY'],specs:{Category:row.category,Condition:row.condition,Location:row.city||row.state||'Nigeria',Platform:'ALTAGY'},createdAt:new Date(row.created_at).getTime()}));
+          const rows=data||[];
+          const sellerIds=[...new Set(rows.map(row=>row.user_id).filter(Boolean))];
+          let sellerNames={};
+          if(sellerIds.length){
+            const {data:profiles, error:profileError}=await window.altagySupabase.from('profiles').select('id,full_name').in('id',sellerIds);
+            if(profileError)console.warn('Seller profile names unavailable',profileError);
+            (profiles||[]).forEach(profile=>{sellerNames[profile.id]=profile.full_name||'';});
+          }
+          state.ads=rows.map(row=>({id:row.id,title:row.title,price:Number(row.price),location:row.city||row.state||'Nigeria',condition:row.condition||'Used',category:row.category,badge:'',vipTop:false,unavailable:false,status:'approved',isUserCreated:true,seller:sellerNames[row.user_id]||'ALTAGY Member',sellerUserId:row.user_id||'',sellerTenure:'Member',sellerOnline:'',sellerAdsCount:1,phone:'',storeAddress:row.city||row.state||'Nigeria',description:row.description,highlightNote:(row.condition||'')+' • ALTAGY',images:row.images?.length?row.images:['https://placehold.co/600x600/152338/93c5fd?text=ALTAGY'],specs:{Category:row.category,Condition:row.condition,Location:row.city||row.state||'Nigeria',Platform:'ALTAGY'},createdAt:new Date(row.created_at).getTime()}));
           renderHomeFeed();
         }catch(err){console.warn('ALTAGY shared listings load failed',err);showToast('Could not load shared listings. Check connection.');}
       }
