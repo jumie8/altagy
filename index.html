@@ -3138,6 +3138,22 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         });
       }
 
+      let altagyRealtimeChannel=null;
+      function subscribeRealtimeChat(thread){
+        const client=window.altagySupabase;if(!client||!thread?.backendConversationId)return;
+        if(altagyRealtimeChannel){client.removeChannel(altagyRealtimeChannel);altagyRealtimeChannel=null;}
+        altagyRealtimeChannel=client.channel('altagy-chat-'+thread.backendConversationId)
+          .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+thread.backendConversationId},async payload=>{
+            const row=payload.new;if(!row||thread.messages.some(m=>m.id===row.id))return;
+            const {data:{user}}=await client.auth.getUser();
+            const incoming=row.sender_id!==user?.id;
+            const msg={id:row.id,type:incoming?'incoming':'outgoing',text:row.body,image:'',time:new Date(row.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:!incoming};
+            thread.messages.push(msg);thread.lastMessage=row.body;thread.lastTime=msg.time;
+            if(incoming&&state.activeThreadId!==thread.id){thread.unread=true;showToast('New message from '+thread.partnerName);}
+            persistAll();renderMessagesInbox();
+            if(state.activeThreadId===thread.id){renderChatBubbles(thread);const sc=document.getElementById('chatMessagesScroll');sc.scrollTop=sc.scrollHeight;}
+          }).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Realtime chat subscription status:',status);});
+      }
       function openChatThread(threadId) {
         const thread = state.threads.find((t) => t.id === threadId);
         if (!thread) return;
@@ -3158,6 +3174,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         renderChatBubbles(thread);
         openOverlayView('chatThreadView', 'messagesInboxView');
         loadSharedThreadMessages(thread);
+        subscribeRealtimeChat(thread);
         const scrollEl = document.getElementById('chatMessagesScroll');
         setTimeout(() => {
           scrollEl.scrollTop = scrollEl.scrollHeight;
