@@ -3212,34 +3212,48 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         document.getElementById('chatSendIcon').classList.toggle('hidden', !hasText);
       }
 
-      function sendMessageInActiveThread(text, imageDataUrl) {
-        const thread = state.threads.find((t) => t.id === state.activeThreadId);
-        if (!thread) return;
-        const cleanText = (text || '').trim();
-        if (!cleanText && !imageDataUrl) return;
+      async function sendMessageInActiveThread(text, imageDataUrl) {
+        const thread=state.threads.find(t=>t.id===state.activeThreadId);if(!thread)return;
+        const cleanText=(text||'').trim();if(!cleanText&&!imageDataUrl)return;
+        const client=window.altagySupabase;
+        if(!client){showToast('Messaging backend unavailable');return;}
+        const {data:{user}}=await client.auth.getUser();
+        if(!user){openAuthModal('signin');showToast('Sign in to send messages');return;}
+        try{
+          let conversationId=thread.backendConversationId;
+          if(!conversationId){
+            if(!thread.adId||!thread.sellerUserId){showToast('This listing cannot start a shared chat yet');return;}
+            const {data:existing,error:findErr}=await client.from('conversations').select('id,buyer_id,seller_id').eq('ad_id',thread.adId).or('buyer_id.eq.'+user.id+',seller_id.eq.'+user.id).maybeSingle();
+            if(findErr)throw findErr;
+            if(existing)conversationId=existing.id;
+            else{
+              const buyer=user.id===thread.sellerUserId?null:user.id;
+              if(!buyer){showToast('You are the seller of this listing');return;}
+              const {data:newConv,error:createErr}=await client.from('conversations').insert({ad_id:thread.adId,buyer_id:buyer,seller_id:thread.sellerUserId}).select('id').single();
+              if(createErr)throw createErr;conversationId=newConv.id;
+            }
+            thread.backendConversationId=conversationId;
+          }
+          const {data:row,error}=await client.from('messages').insert({conversation_id:conversationId,sender_id:user.id,body:cleanText||'Sent a photo'}).select().single();
+          if(error)throw error;
+          thread.messages.push({id:row.id,type:'outgoing',text:row.body,image:'',time:new Date(row.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:true});
+          thread.lastMessage=row.body;thread.lastTime=currentTimeLabel();thread.spam=false;
+          persistAll();renderChatBubbles(thread);document.getElementById('chatMessageInput').value='';syncChatComposerIcon();
+          const scrollEl=document.getElementById('chatMessagesScroll');scrollEl.scrollTop=scrollEl.scrollHeight;
+          showToast('Message sent');
+        }catch(err){showToast(err?.message||'Unable to send shared message');}
+      }
 
-        const timeStr = currentTimeLabel();
-        thread.messages.push({
-          id: 'msg-' + Date.now(),
-          type: 'outgoing',
-          text: cleanText || 'Sent a photo',
-          image: imageDataUrl || '',
-          time: timeStr,
-          read: true
-        });
-        thread.lastMessage = cleanText || 'Photo attachment';
-        thread.lastTime = timeStr;
-        thread.spam = false;
-
-        persistAll();
-        renderChatBubbles(thread);
-        document.getElementById('chatMessageInput').value = '';
-        syncChatComposerIcon();
-
-        const scrollEl = document.getElementById('chatMessagesScroll');
-        scrollEl.scrollTop = scrollEl.scrollHeight;
-
-        showToast('Message saved on this device. Shared chat requires the ALTAGY backend.');
+      async function loadSharedThreadMessages(thread){
+        const client=window.altagySupabase;if(!client||!thread?.backendConversationId)return;
+        try{
+          const {data,error}=await client.from('messages').select('id,conversation_id,sender_id,body,created_at').eq('conversation_id',thread.backendConversationId).order('created_at',{ascending:true});
+          if(error)throw error;
+          const {data:{user}}=await client.auth.getUser();
+          thread.messages=(data||[]).map(m=>({id:m.id,type:m.sender_id===user?.id?'outgoing':'incoming',text:m.body,image:'',time:new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:true}));
+          const last=thread.messages[thread.messages.length-1];if(last){thread.lastMessage=last.text;thread.lastTime=last.time;}
+          renderChatBubbles(thread);persistAll();
+        }catch(err){console.warn('Chat history load failed',err);}
       }
 
       function startOrOpenThreadForAd(ad, initialText) {
