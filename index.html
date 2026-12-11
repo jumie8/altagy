@@ -3215,7 +3215,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
                 <div>${escapeHtml(m.text)}</div>
                 <div class="flex items-center justify-end gap-1 text-[10px] text-blue-200">
                   <span>${escapeHtml(m.time || '')}</span>
-                  <span>&#10003;&#10003;</span>
+                  <span>${m.read ? '&#10003;&#10003;' : '&#10003;'}</span>
                 </div>
               </div>
             </div>
@@ -3277,10 +3277,16 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
       async function loadSharedThreadMessages(thread){
         const client=window.altagySupabase;if(!client||!thread?.backendConversationId)return;
         try{
+          const {data:{user}}=await client.auth.getUser();if(!user)return;
           const {data,error}=await client.from('messages').select('id,conversation_id,sender_id,body,attachment_url,attachment_type,created_at').eq('conversation_id',thread.backendConversationId).order('created_at',{ascending:true});
           if(error)throw error;
-          const {data:{user}}=await client.auth.getUser();
-          thread.messages=(data||[]).map(m=>({id:m.id,type:m.sender_id===user?.id?'outgoing':'incoming',text:m.body,image:m.attachment_url||'',time:new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:true}));
+          const rows=data||[];
+          const incomingIds=rows.filter(m=>m.sender_id!==user.id).map(m=>m.id);
+          if(incomingIds.length)await client.from('message_reads').upsert(incomingIds.map(message_id=>({message_id,user_id:user.id})),{onConflict:'message_id,user_id',ignoreDuplicates:true});
+          const outgoingIds=rows.filter(m=>m.sender_id===user.id).map(m=>m.id);
+          let readSet=new Set();
+          if(outgoingIds.length){const {data:receipts}=await client.from('message_reads').select('message_id').in('message_id',outgoingIds);readSet=new Set((receipts||[]).map(r=>r.message_id));}
+          thread.messages=rows.map(m=>({id:m.id,type:m.sender_id===user.id?'outgoing':'incoming',text:m.body,image:m.attachment_url||'',time:new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),read:readSet.has(m.id)}));
           const last=thread.messages[thread.messages.length-1];if(last){thread.lastMessage=last.text;thread.lastTime=last.time;}
           renderChatBubbles(thread);persistAll();
         }catch(err){console.warn('Chat history load failed',err);}
