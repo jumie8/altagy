@@ -1709,7 +1709,14 @@
     </div>
   </div>
 
-  <script>
+  <script s
+      // Supabase public client configuration for ALTAGY. Never place service-role keys here.
+      const ALTAGY_SUPABASE_URL = 'https://rcvfxfoferwsqysitbxa.supabase.co';
+      const ALTAGY_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_RbXiMxm22MmTtZEXZmPkTA_LCsE3bgy';
+      window.altagySupabase = window.supabase?.createClient(ALTAGY_SUPABASE_URL, ALTAGY_SUPABASE_PUBLISHABLE_KEY);
+      window.altagyBackendReady = Boolean(window.altagySupabase);
+rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
     (function () {
       'use strict';
 
