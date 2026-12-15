@@ -3311,6 +3311,10 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
       function startOrOpenThreadForAd(ad, initialText) {
         if (!ad) return;
+        const client=window.altagySupabase;if(!client){showToast('Messaging is temporarily unavailable.');return;}
+        if(!state.session){openAuthModal('signin');showToast('Sign in to contact sellers.');return;}
+        if(ad.sellerUserId && state.session.id===ad.sellerUserId){showToast('This is your own listing.');return;}
+        if(!ad.sellerUserId){showToast('Seller account details are unavailable for this listing.');return;}
         let existing = state.threads.find((t) => String(t.adId) === String(ad.id) && (!ad.sellerUserId || !t.sellerUserId || t.sellerUserId === ad.sellerUserId));
         if (!existing) {
           existing = {
