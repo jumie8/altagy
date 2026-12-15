@@ -2281,20 +2281,49 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         }
       }
 
-      function toggleSavedAd(adId) {
-        const idx = state.savedIds.indexOf(adId);
-        if (idx >= 0) {
-          state.savedIds.splice(idx, 1);
-          showToast('Removed from ALTAGY Saved');
-        } else {
-          state.savedIds.push(adId);
-          showToast('Saved to ALTAGY');
+      async function toggleSavedAd(adId) {
+        const userId = state.session?.id;
+        const client = window.altagySupabase;
+        if (!userId || !client) {
+          showToast('Sign in to save listings across your devices.');
+          openAuthModal?.('signin');
+          return;
         }
-        persistAll();
-        if (!state.activeOverlayView && state.activeTab === 'home') renderHomeFeed();
-        if (!state.activeOverlayView && state.activeTab === 'saved') renderSavedView();
-        if (state.activeOverlayView === 'adDetail' && state.activeAdId === adId) {
-          renderAdDetail(adId);
+        const exists = state.savedIds.includes(adId);
+        try {
+          if (exists) {
+            const { error } = await client.from('saved_ads').delete().eq('user_id', userId).eq('ad_id', adId);
+            if (error) throw error;
+            state.savedIds = state.savedIds.filter(id => id !== adId);
+            showToast('Removed from Saved');
+          } else {
+            const { error } = await client.from('saved_ads').insert({ user_id: userId, ad_id: adId });
+            if (error) throw error;
+            state.savedIds.push(adId);
+            showToast('Saved to your account');
+          }
+          persistAll();
+          if (!state.activeOverlayView && state.activeTab === 'home') renderHomeFeed();
+          if (!state.activeOverlayView && state.activeTab === 'saved') renderSavedView();
+          if (state.activeOverlayView === 'adDetail' && state.activeAdId === adId) renderAdDetail(adId);
+        } catch (err) {
+          console.error('Saved listing sync failed', err);
+          showToast('Could not update saved listing. Please retry.');
+        }
+      }
+
+      async function loadSavedAdsForUser(userId) {
+        const client = window.altagySupabase;
+        if (!client || !userId) return;
+        try {
+          const { data, error } = await client.from('saved_ads').select('ad_id').eq('user_id', userId);
+          if (error) throw error;
+          state.savedIds = (data || []).map(row => row.ad_id);
+          persistAll();
+          if (state.activeTab === 'saved') renderSavedView();
+          if (state.activeTab === 'home') renderHomeFeed();
+        } catch (err) {
+          console.warn('Saved listing retrieval failed', err);
         }
       }
 
@@ -4226,6 +4255,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         const u=session.user;
         state.session={id:u.id,email:u.email,name:u.user_metadata?.full_name||u.user_metadata?.name||u.email?.split('@')[0],avatar:u.user_metadata?.avatar_url||'',provider:'supabase'};
         persistAll();
+        loadSavedAdsForUser(u.id);
       });
       // Prevent simulated account selection from impersonating Google OAuth.
       const googlePicker = document.getElementById('googleAccountsList');
