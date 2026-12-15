@@ -4557,8 +4557,23 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         document.getElementById('saveProfileSettingsBottomBtn').addEventListener('click', saveProfileSettingsFromForm);
         document.getElementById('settingsAuthActionBtn').addEventListener('click', () => openAuthModal('signin'));
         document.getElementById('settingsSignOutAllBtn').addEventListener('click', signOutSession);
-        document.getElementById('settingsChangePasswordBtn').addEventListener('click', () => {
-          showToast('Password reset link sent for your ALTAGY account');
+        document.getElementById('settingsChangePasswordBtn').addEventListener('click', async () => {
+          const client=window.altagySupabase;
+          if(!client){showToast('Backend unavailable. Please refresh.');return;}
+          const btn=document.getElementById('settingsChangePasswordBtn');
+          btn.disabled=true;
+          const originalLabel=btn.textContent;
+          btn.textContent='Sending reset link…';
+          try{
+            const {data:{user},error:userError}=await client.auth.getUser();
+            if(userError)throw userError;
+            const email=user?.email||state.session?.email;
+            if(!email){showToast('Please sign in with your email account first.');return;}
+            const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});
+            if(error)throw error;
+            showToast('Password reset email requested. Check your inbox and spam folder.');
+          }catch(err){showToast(err?.message||'Could not request password reset. Please try again.');}
+          finally{btn.disabled=false;btn.textContent=originalLabel;}
         });
         document.getElementById('settingsClearCacheBtn').addEventListener('click', () => {
           state.savedIds = [];
