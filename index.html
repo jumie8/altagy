@@ -4450,9 +4450,11 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
           });
         });
 
-        document.getElementById('detailCallBtn').addEventListener('click', () => {
-          const ad = state.ads.find((a) => a.id === state.activeAdId);
-          if (ad) showToast(`Calling ${ad.seller}: ${ad.phone || '+234 803 451 9901'}`);
+        document.getElementById('detailCallBtn').addEventListener('click', async () => {
+          const ad=state.ads.find(a=>a.id===state.activeAdId);if(!ad)return;
+          const client=window.altagySupabase;const sellerId=ad.sellerUserId;
+          if(!client||!sellerId){showToast('Seller has not provided a public phone number. Please use ALTAGY chat.');return;}
+          try{const {data,error}=await client.from('profiles').select('phone').eq('id',sellerId).maybeSingle();if(error)throw error;const phone=String(data?.phone||'').replace(/[^+0-9]/g,'');if(!phone){showToast('Seller has not added a phone number. Message them securely on ALTAGY.');return;}window.location.href='tel:'+phone;}catch(err){showToast('Could not retrieve seller contact. Please use ALTAGY chat.');}
         });
 
         document.querySelectorAll('.detail-inline-chip').forEach((chip) => {
@@ -4474,10 +4476,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
           state.storeAddressExpanded = !state.storeAddressExpanded;
           if (state.activeAdId) renderAdDetail(state.activeAdId);
         });
-        document.getElementById('detailRequestCallbackBtn').addEventListener('click', () => {
-          const ad = state.ads.find((a) => a.id === state.activeAdId);
-          if (ad) showToast(`Callback requested from ${ad.seller} on ALTAGY`);
-        });
+        document.getElementById('detailRequestCallbackBtn').addEventListener('click', () => { const ad=state.ads.find(a=>a.id===state.activeAdId);if(!ad)return;const msg='Hello, I am interested in '+ad.title+'. Please call me back when convenient.';startOrOpenThreadForAd(ad,msg); });
 
         document.getElementById('detailSellerCard').addEventListener('click', () => {
           const ad = state.ads.find((a) => a.id === state.activeAdId);
@@ -4493,13 +4492,8 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
           openLeaveFeedbackView(ad ? ad.seller : 'Obatek Global', 'adDetailView');
         });
 
-        document.getElementById('detailMarkUnavailableBtn').addEventListener('click', () => {
-          const ad = state.ads.find((a) => a.id === state.activeAdId);
-          if (!ad) return;
-          ad.unavailable = !ad.unavailable;
-          persistAll();
-          renderAdDetail(ad.id);
-          showToast(ad.unavailable ? 'Marked as unavailable' : 'Marked as available');
+        document.getElementById('detailMarkUnavailableBtn').addEventListener('click', async () => {
+          const ad=state.ads.find(a=>a.id===state.activeAdId);if(!ad)return;const client=window.altagySupabase;if(!client||!ad.isUserCreated){showToast('Only the listing owner can change availability.');return;}try{const {data:{user}}=await client.auth.getUser();if(!user||user.id!==ad.sellerUserId){showToast('Only the listing owner can change availability.');return;}const next=ad.unavailable?'active':'inactive';const {error}=await client.from('ads').update({status:next}).eq('id',ad.id).eq('user_id',user.id);if(error)throw error;ad.unavailable=!ad.unavailable;ad.status=ad.unavailable?'inactive':'approved';renderAdDetail(ad.id);showToast(ad.unavailable?'Listing marked unavailable':'Listing is active again');}catch(err){showToast(err?.message||'Could not update listing status.');}
         });
 
         document.getElementById('detailReportAbuseBtn').addEventListener('click', () => {
