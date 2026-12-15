@@ -1743,11 +1743,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         console.warn('Legacy demo-data cleanup could not run', migrationError);
       }
 
-      const GOOGLE_ACCOUNTS = [
-        { name: 'Chinedu Okafor', email: 'chinedu.okafor@gmail.com', initials: 'CO' },
-        { name: 'Amina Bello', email: 'amina.bello.ng@gmail.com', initials: 'AB' },
-        { name: 'Tunde Adeyemi', email: 'tunde.adeyemi@gmail.com', initials: 'TA' }
-      ];
+      const GOOGLE_ACCOUNTS = [];
 
       const DEFAULT_CATEGORIES = [
         { id: 'phones', name: 'Phones & Tablets', icon: '📱', countLabel: '', recommended: true },
@@ -4176,55 +4172,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
             renderAdminDashboard();
           });
         });
-        document.getElementById('adminSeedSampleBtn').addEventListener('click', () => {
-          const sample = {
-            id: 'ad-seed-' + Date.now(),
-            title: 'Samsung Galaxy S24 Ultra 256GB Titanium',
-            price: 1280000,
-            location: 'Lagos, Lekki',
-            condition: 'Brand New',
-            category: 'Phones & Tablets',
-            badge: '',
-            vipTop: true,
-            unavailable: false,
-            status: 'approved',
-            seller: 'Obatek Global',
-            sellerTenure: '5+ years on ALTAGY',
-            sellerOnline: 'online now',
-            sellerAdsCount: 84,
-            phone: '+234 803 451 9901',
-            storeAddress: 'KM 10 Umuahia Ikot Expene Road, Abia State',
-            description: 'Seeded ALTAGY listing in Lagos, Lekki.',
-            highlightNote: 'Seeded via ALTAGY Admin Dashboard',
-            images: ['https://placehold.co/600x600/14243b/93c5fd?text=ALTAGY+S24+Ultra'],
-            specs: { Brand: 'Samsung', Model: 'Galaxy S24 Ultra', Condition: 'Brand New', Storage: '256 GB' },
-            createdAt: Date.now()
-          };
-          state.ads.unshift(sample);
-          persistAll();
-          renderAdminDashboard();
-          showToast('Seeded new ALTAGY sample ad');
-        });
-
-        document.getElementById('adminResetDemoBtn').addEventListener('click', () => {
-          Object.values(STORAGE_KEYS).forEach((k) => {
-            try { localStorage.removeItem(k); } catch (err) {}
-          });
-          state.session = null;
-          state.ads = [...INITIAL_ADS];
-          state.savedIds = ['ad-101', 'ad-104'];
-          state.threads = [...INITIAL_THREADS];
-          state.feedback = [...INITIAL_FEEDBACK];
-          state.settings = { ...DEFAULT_SETTINGS };
-          state.users = [...DEFAULT_USERS];
-          state.reports = [...DEFAULT_REPORTS];
-          state.categories = [...DEFAULT_CATEGORIES];
-          state.promo = { ...DEFAULT_PROMO };
-          persistAll();
-          renderAdminDashboard();
-          renderCategoryPills();
-          showToast('Reset ALTAGY demo data');
-        });
+        // Sample-data injection and demo reset handlers removed.
 
         document.getElementById('closeActionModalBtn').addEventListener('click', closeActionModal);
         document.getElementById('actionModal').addEventListener('click', (e) => {
