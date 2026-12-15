@@ -4496,9 +4496,10 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
           const ad=state.ads.find(a=>a.id===state.activeAdId);if(!ad)return;const client=window.altagySupabase;if(!client||!ad.isUserCreated){showToast('Only the listing owner can change availability.');return;}try{const {data:{user}}=await client.auth.getUser();if(!user||user.id!==ad.sellerUserId){showToast('Only the listing owner can change availability.');return;}const next=ad.unavailable?'active':'inactive';const {error}=await client.from('ads').update({status:next}).eq('id',ad.id).eq('user_id',user.id);if(error)throw error;ad.unavailable=!ad.unavailable;ad.status=ad.unavailable?'inactive':'approved';renderAdDetail(ad.id);showToast(ad.unavailable?'Listing marked unavailable':'Listing is active again');}catch(err){showToast(err?.message||'Could not update listing status.');}
         });
 
-        document.getElementById('detailReportAbuseBtn').addEventListener('click', () => {
+        document.getElementById('detailReportAbuseBtn').addEventListener('click', async () => {
           const ad = state.ads.find((a) => a.id === state.activeAdId);
           if (!ad) return;
+          const client=window.altagySupabase;if(!client){showToast('Reporting service unavailable.');return;}const {data:{user}}=await client.auth.getUser();if(!user){openAuthModal('signin');showToast('Sign in to report a listing.');return;}
           openActionModal('Report Abuse on ALTAGY', `
             <p class="text-xs text-gray-400">Flagging: <span class="text-white font-semibold">${escapeHtml(ad.title)}</span></p>
             <select id="reportReasonSelect" class="w-full bg-[#121417] text-sm text-white rounded-xl px-3 py-2.5 border border-[#24282d]">
@@ -4508,20 +4509,8 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
             </select>
             <button id="submitReportBtn" type="button" class="w-full bg-[#2563eb] text-white text-xs font-bold py-3 rounded-xl cursor-pointer">Submit Report</button>
           `);
-          document.getElementById('submitReportBtn').addEventListener('click', () => {
-            const reason = document.getElementById('reportReasonSelect').value;
-            state.reports.unshift({
-              id: 'rep-' + Date.now(),
-              adId: ad.id,
-              adTitle: ad.title,
-              reason,
-              reporter: state.session ? state.session.name : 'ALTAGY User',
-              status: 'open',
-              createdAt: 'Just now'
-            });
-            persistAll();
-            closeActionModal();
-            showToast('Report submitted to ALTAGY Safety Queue');
+          document.getElementById('submitReportBtn').addEventListener('click', async () => {
+            const reason=document.getElementById('reportReasonSelect').value;const submit=document.getElementById('submitReportBtn');submit.disabled=true;submit.textContent='Submitting…';try{const {error}=await client.from('listing_reports').insert({ad_id:ad.id,reporter_id:user.id,reason});if(error)throw error;closeActionModal();showToast('Report received by ALTAGY. Thank you for helping keep the marketplace safe.');}catch(err){showToast(err?.message||'Report could not be submitted. Please retry.');}finally{if(document.getElementById('submitReportBtn')){submit.disabled=false;submit.textContent='Submit Report';}}
           });
         });
 
