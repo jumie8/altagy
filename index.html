@@ -4234,15 +4234,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
           showToast('ALTAGY Tip: Include real photos, fair Naira price, and accurate location.');
         });
         document.getElementById('adPhotosInput').addEventListener('change', (e) => {
-          const files = Array.from(e.target.files || []).slice(0, 5 - state.adPhotos.length);
-          files.forEach((file) => {
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-              state.adPhotos.push(ev.target.result);
-              renderAdPhotoThumbnails();
-            };
-            reader.readAsDataURL(file);
-          });
+          const selected=Array.from(e.target.files||[]);const remaining=5-state.adPhotos.length;if(remaining<=0){showToast('Maximum 5 photos per listing.');e.target.value='';return;}if(selected.length>remaining)showToast('Only '+remaining+' more photo(s) can be added.');selected.slice(0,remaining).forEach(file=>{if(!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)){showToast('Use JPG, PNG, WEBP or HEIC images.');return;}if(file.size>5*1024*1024){showToast(file.name+' is over 5 MB.');return;}const reader=new FileReader();reader.onload=ev=>{if(state.adPhotos.length<5){state.adPhotos.push(ev.target.result);renderAdPhotoThumbnails();}};reader.onerror=()=>showToast('Could not read '+file.name);reader.readAsDataURL(file);});e.target.value='';
         });
         document.querySelectorAll('.promo-option-card').forEach((card) => {
           card.addEventListener('click', () => {
