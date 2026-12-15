@@ -1730,6 +1730,19 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         PROMO: 'altagy_promo_v1'
       };
 
+      // One-time cleanup of the previous prototype's fabricated local records.
+      // Supabase is the source of truth for marketplace listings and conversations.
+      try {
+        if (localStorage.getItem('altagy_real_data_migration_v1') !== 'done') {
+          [STORAGE_KEYS.ADS, STORAGE_KEYS.SAVED, STORAGE_KEYS.THREADS,
+           STORAGE_KEYS.FEEDBACK, STORAGE_KEYS.USERS, STORAGE_KEYS.REPORTS,
+           STORAGE_KEYS.SESSION, STORAGE_KEYS.PROMO].forEach((key) => localStorage.removeItem(key));
+          localStorage.setItem('altagy_real_data_migration_v1', 'done');
+        }
+      } catch (migrationError) {
+        console.warn('Legacy demo-data cleanup could not run', migrationError);
+      }
+
       const GOOGLE_ACCOUNTS = [
         { name: 'Chinedu Okafor', email: 'chinedu.okafor@gmail.com', initials: 'CO' },
         { name: 'Amina Bello', email: 'amina.bello.ng@gmail.com', initials: 'AB' },
