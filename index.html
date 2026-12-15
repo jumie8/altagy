@@ -829,7 +829,8 @@
         </div>
 
         <div class="space-y-2 pt-1">
-          <div class="text-sm font-bold text-white">Choose a promotion type for your ad to post it</div>
+          <div class="text-sm font-bold text-white">Promotion</div>
+          <p class="text-xs text-amber-300">Paid boosts are not live yet. Posting is free; paid promo options are disabled until secure payment and activation are implemented.</p>
 
           <button type="button" data-promo="none" class="promo-option-card w-full text-left bg-[#16181a] border-2 border-[#3b82f6] rounded-xl p-3.5 cursor-pointer">
             <div class="flex items-center justify-between">
@@ -4259,6 +4260,7 @@ rc="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
           const location=document.getElementById('adLocationSelect').value;
           const description=document.getElementById('adDescriptionInput').value.trim();
           if(!title || !Number.isFinite(price) || price<=0){showToast('Please enter a title and valid Naira price');return;}
+          if(state.adPromo!=='none'){showToast('Paid promotions are not available yet. Choose No promo to publish for free.');return;}
           const client=window.altagySupabase;
           if(!client){showToast('Backend unavailable. Please refresh.');return;}
           const {data:{user},error:authError}=await client.auth.getUser();
